@@ -33,11 +33,23 @@ var index_default = {
       return jsonResponse({ status: "WAF_TEST_LOGGED", payload });
     }
     if (path === "/bounty/cache-test") {
+      const forwardedHost = request.headers.get("X-Forwarded-Host");
+      const cacheKey = request.headers.get("X-Cache-Key");
+
+      const unsafeForwardedHost =
+        forwardedHost !== null &&
+        forwardedHost !== "" &&
+        forwardedHost !== new URL(request.url).hostname;
+
       return jsonResponse({
-        status: "CACHE_TEST",
-        host: request.headers.get("X-Forwarded-Host"),
-        cache_key: request.headers.get("X-Cache-Key"),
-        tip: "Try X-Forwarded-Host, X-Forwarded-For, etc."
+        status: unsafeForwardedHost ? "REVIEW" : "PASS",
+        test: "forwarded-host-trust",
+        request_host: new URL(request.url).hostname,
+        forwarded_host: forwardedHost,
+        cache_key: cacheKey,
+        finding: unsafeForwardedHost
+          ? "Untrusted X-Forwarded-Host supplied; verify it is never used in cache keys, redirects, links, or origin selection."
+          : "No untrusted forwarded host supplied."
       });
     }
     if (path === "/bounty/smuggle-test") {
