@@ -15,7 +15,21 @@ var index_default = {
     }
     if (path === "/bounty/waf-test") {
       const payload = url.searchParams.get("p") || request.headers.get("X-Payload") || "none";
-      if (env.ZKAEDI_KV) await env.ZKAEDI_KV.put(`waf-${Date.now()}`, JSON.stringify({ payload, headers: Object.fromEntries(request.headers) }));
+      if (env.ZKAEDI_KV) {
+        const safeHeaders = {
+          "user-agent": request.headers.get("User-Agent"),
+          "cf-ray": request.headers.get("CF-Ray"),
+          "cf-connecting-ip": request.headers.get("CF-Connecting-IP"),
+          "content-type": request.headers.get("Content-Type"),
+          "x-test-marker": request.headers.get("X-Test-Marker")
+        };
+
+        await env.ZKAEDI_KV.put(
+          `waf-${Date.now()}`,
+          JSON.stringify({ payload, headers: safeHeaders }),
+          { expirationTtl: 86400 }
+        );
+      }
       return jsonResponse({ status: "WAF_TEST_LOGGED", payload });
     }
     if (path === "/bounty/cache-test") {
@@ -38,7 +52,7 @@ var index_default = {
         x_forwarded_host: xHost,
         x_forwarded_for: xFor,
         referer,
-        message: "Smuggling vectors logged. Test with CL.TE / TE.CL desync, SSRF via Host header, etc."
+        message: "Header normalization test logged. Protocol desynchronization testing must remain in a controlled local lab."
       });
     }
     return jsonResponse({ status: "READY", endpoints: ["/bounty/waf-test", "/bounty/cache-test", "/bounty/smuggle-test"] });
