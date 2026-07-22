@@ -1,0 +1,60 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+// src/index.js
+var index_default = {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const path = url.pathname.toLowerCase();
+    if (path === "/api/zkaedi/ping") {
+      return jsonResponse({ status: "ONLINE", version: "ZKAEDI-BOUNTY-v1.3", timestamp: (/* @__PURE__ */ new Date()).toISOString(), colo: request.cf.colo });
+    }
+    if (path === "/777") {
+      const luck = Math.floor(Math.random() * 777);
+      return jsonResponse({ jackpot: luck === 777, number: luck });
+    }
+    if (path === "/bounty/waf-test") {
+      const payload = url.searchParams.get("p") || request.headers.get("X-Payload") || "none";
+      if (env.ZKAEDI_KV) await env.ZKAEDI_KV.put(`waf-${Date.now()}`, JSON.stringify({ payload, headers: Object.fromEntries(request.headers) }));
+      return jsonResponse({ status: "WAF_TEST_LOGGED", payload });
+    }
+    if (path === "/bounty/cache-test") {
+      return jsonResponse({
+        status: "CACHE_TEST",
+        host: request.headers.get("X-Forwarded-Host"),
+        cache_key: request.headers.get("X-Cache-Key"),
+        tip: "Try X-Forwarded-Host, X-Forwarded-For, etc."
+      });
+    }
+    if (path === "/bounty/smuggle-test") {
+      const host = request.headers.get("Host");
+      const xHost = request.headers.get("X-Forwarded-Host");
+      const xFor = request.headers.get("X-Forwarded-For");
+      const referer = request.headers.get("Referer");
+      if (env.ZKAEDI_KV) await env.ZKAEDI_KV.put(`smuggle-${Date.now()}`, JSON.stringify({ host, xHost, xFor, referer }));
+      return jsonResponse({
+        status: "SMUGGLE_TEST_LOGGED",
+        host,
+        x_forwarded_host: xHost,
+        x_forwarded_for: xFor,
+        referer,
+        message: "Smuggling vectors logged. Test with CL.TE / TE.CL desync, SSRF via Host header, etc."
+      });
+    }
+    return jsonResponse({ status: "READY", endpoints: ["/bounty/waf-test", "/bounty/cache-test", "/bounty/smuggle-test"] });
+  }
+};
+function jsonResponse(data) {
+  return new Response(JSON.stringify(data, null, 2), {
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+      "X-ZKAEDI-Worker": "v1.3"
+    }
+  });
+}
+__name(jsonResponse, "jsonResponse");
+export {
+  index_default as default
+};
+//# sourceMappingURL=index.js.map
